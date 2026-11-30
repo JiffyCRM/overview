@@ -28,6 +28,7 @@ REPOS=(
     "ui|https://github.com/JiffyCRM/ui.git"
     "identity-link|https://github.com/JiffyCRM/identity-link.git"
     "membership|https://github.com/JiffyCRM/membership.git"
+    "entity|https://github.com/JiffyCRM/entity.git"
 )
 
 # ---------- target folder ----------

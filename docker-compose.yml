@@ -157,6 +157,64 @@ services:
       - jiffy
     restart: unless-stopped
 
+  entity-postgres:
+    image: postgres:16-alpine
+    container_name: jiffycrm-entity-postgres
+    environment:
+      POSTGRES_USER: entity
+      POSTGRES_PASSWORD: entity
+      POSTGRES_DB: entity
+    volumes:
+      - entity_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U entity -d entity"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - jiffy
+    restart: unless-stopped
+
+  entity-migrate:
+    build:
+      context: ../entity
+      dockerfile: Dockerfile
+    image: jiffycrm/entity:latest
+    container_name: jiffycrm-entity-migrate
+    entrypoint: ["/usr/local/bin/entity-migrate", "up"]
+    environment:
+      - DATABASE_URL=postgres://entity:entity@entity-postgres:5432/entity?sslmode=disable
+    depends_on:
+      entity-postgres:
+        condition: service_healthy
+    networks:
+      - jiffy
+    restart: "no"
+
+  entity:
+    build:
+      context: ../entity
+      dockerfile: Dockerfile
+    image: jiffycrm/entity:latest
+    container_name: jiffycrm-entity
+    ports:
+      - "127.0.0.1:50054:50054"
+    environment:
+      - DATABASE_URL=postgres://entity:entity@entity-postgres:5432/entity?sslmode=disable
+      - MEMBERSHIP_ADDR=membership:50052
+      - GRPC_PORT=50054
+      - LOG_LEVEL=info
+    depends_on:
+      entity-postgres:
+        condition: service_healthy
+      entity-migrate:
+        condition: service_completed_successfully
+      membership:
+        condition: service_started
+    networks:
+      - jiffy
+    restart: unless-stopped
+
   adminer:
     image: adminer:latest
     container_name: jiffycrm-adminer
@@ -200,3 +258,4 @@ volumes:
   postgres_data:
   identity_postgres_data:
   membership_postgres_data:
+  entity_postgres_data:

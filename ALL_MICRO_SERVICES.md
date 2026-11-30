@@ -10,6 +10,7 @@ This document is the service catalog for JiffyCRM. Each service lives in its own
 | ui | [JiffyCRM/ui](https://github.com/JiffyCRM/ui) | Next.js 16 + Auth.js | http://localhost:3000 | No app database yet; encrypted JWT session cookies |
 | identity-link | [JiffyCRM/identity-link](https://github.com/JiffyCRM/identity-link) | Go + gRPC + pgx | `localhost:50051` | Dedicated `identity_link` PostgreSQL database |
 | membership | [JiffyCRM/membership](https://github.com/JiffyCRM/membership) | Go + gRPC + pgx | `localhost:50052` | Dedicated `membership` PostgreSQL database |
+| entity | [JiffyCRM/entity](https://github.com/JiffyCRM/entity) | Go + gRPC + pgx | `localhost:50054` | Dedicated `entity` PostgreSQL database |
 
 ### overview
 
@@ -55,6 +56,26 @@ hierarchy, effective permissions, and invitations.
 - Is linked to the shared Infisical `jiffycrm` / `dev` environment through
   `.infisical.yaml`.
 
+### entity
+
+Go gRPC service that owns the DDL (entity and field definitions) for JiffyCRM.
+
+- Uses a dedicated `entity` database and runtime role.
+- Stores only `internal_id` values from identity-link; no plaintext email,
+  name, or avatar.
+- CRUD for `entity_definition` and `field_definition` (text, number, enum,
+  boolean, date, datetime, reference, email, phone, url).
+- Seeds default entities (Account, Contact, Lead, Deal, Activity, Task) with
+  `is_default = true` when a new organization is created.
+- Enforces the MCP description lock: default entity/field descriptions cannot
+  be changed.
+- All mutating operations require the appropriate permission from membership
+  (`entity.definition.*`, `entity.field.*`).
+- Exposes `CheckPermission`-backed authorization via membership for UI and
+  other backend services.
+- Is linked to the shared Infisical `jiffycrm` / `dev` environment through
+  `.infisical.yaml`.
+
 ## Local infrastructure
 
 These are development components in `docker-compose.yml`, not independently versioned services.
@@ -66,6 +87,8 @@ These are development components in `docker-compose.yml`, not independently vers
 | identity-link-migrate | Built from identity-link | One-shot identity-link migration job | - |
 | membership-postgres | `postgres:16-alpine` | Dedicated membership database (`membership`) | Internal only |
 | membership-migrate | Built from membership | One-shot membership migration job | - |
+| entity-postgres | `postgres:16-alpine` | Dedicated entity database (`entity`) | Internal only |
+| entity-migrate | Built from entity | One-shot entity migration job | - |
 | adminer | `adminer:latest` | Optional database UI, enabled with `make db` | http://localhost:8080 |
 
 All containers share the `jiffycrm-network` Compose network.
@@ -75,8 +98,9 @@ All containers share the `jiffycrm-network` Compose network.
 - The browser talks only to the UI.
 - The UI server calls `identity-link` over gRPC at `identity-link:50051` inside Compose, or `localhost:50051` locally.
 - The UI server will call `membership` over gRPC at `membership:50052` inside Compose, or `localhost:50052` locally, and forwards the session user as `x-user-id`.
+- The UI server will call `entity` over gRPC at `entity:50054` inside Compose, or `localhost:50054` locally, for entity and field definitions, forwarding the session user as `x-user-id`.
 - Other backend services call `membership` for `CheckPermission` / `CheckPermissions` and `identity-link` for identity resolution.
-- The browser never calls `identity-link` or `membership` directly.
+- The browser never calls `identity-link`, `membership`, or `entity` directly.
 - Services never read or write another service's database.
 
 ## Identity flow

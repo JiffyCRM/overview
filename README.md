@@ -71,7 +71,7 @@ make up
 
 `make up` runs `docker compose` through `infisical secrets-manager run --env=dev`, so provider credentials and application secrets are injected at runtime.
 
-The UI will be available at http://localhost:3000 (sign-in at `/login`), identity-link gRPC at `localhost:50051`, and membership gRPC at `localhost:50052`. The identity-link and membership migration jobs run automatically before the services start. Each service has a dedicated database container with no host port, reachable only on the Compose network.
+The UI will be available at http://localhost:3000 (sign-in at `/login`), identity-link gRPC at `localhost:50051`, membership gRPC at `localhost:50052`, and entity gRPC at `localhost:50054`. The identity-link, membership, and entity migration jobs run automatically before the services start. Each service has a dedicated database container with no host port, reachable only on the Compose network.
 
 OAuth redirect URIs:
 
@@ -149,6 +149,16 @@ Membership database:
 | Password | `membership` |
 | Database | `membership` |
 
+Entity database:
+
+| Field | Value |
+| --- | --- |
+| System | PostgreSQL |
+| Server | `entity-postgres` |
+| Username | `entity` |
+| Password | `entity` |
+| Database | `entity` |
+
 UI database:
 
 | Field | Value |
@@ -169,4 +179,4 @@ make db-stop
 
 ## Services
 
-See [ALL_MICRO_SERVICES.md](./ALL_MICRO_SERVICES.md) for the full list. Current services: `ui` (Next.js), `identity-link` (Go + gRPC), and `membership` (Go + gRPC).
+See [ALL_MICRO_SERVICES.md](./ALL_MICRO_SERVICES.md) for the full list. Current services: `ui` (Next.js), `identity-link` (Go + gRPC), `membership` (Go + gRPC), and `entity` (Go + gRPC).
