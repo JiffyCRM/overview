@@ -10,7 +10,9 @@ This document is the service catalog for JiffyCRM. Each service lives in its own
 | ui | [JiffyCRM/ui](https://github.com/JiffyCRM/ui) | Next.js 16 + Auth.js | http://localhost:3000 | No app database yet; encrypted JWT session cookies |
 | identity-link | [JiffyCRM/identity-link](https://github.com/JiffyCRM/identity-link) | Go + gRPC + pgx | `localhost:50051` | Dedicated `identity_link` PostgreSQL database |
 | membership | [JiffyCRM/membership](https://github.com/JiffyCRM/membership) | Go + gRPC + pgx | `localhost:50052` | Dedicated `membership` PostgreSQL database |
+| user | [JiffyCRM/user](https://github.com/JiffyCRM/user) | Go + gRPC + pgx | `localhost:50053` | Dedicated `user` PostgreSQL database |
 | entity | [JiffyCRM/entity](https://github.com/JiffyCRM/entity) | Go + gRPC + pgx | `localhost:50054` | Dedicated `entity` PostgreSQL database |
+| mcp-proto | [JiffyCRM/mcp-proto](https://github.com/JiffyCRM/mcp-proto) | Shared Go protobuf library | - | None |
 
 ### overview
 
@@ -22,7 +24,10 @@ Next.js App Router frontend using shadcn/ui.
 
 - Owns the Google and Microsoft Entra ID OAuth/OIDC flow through Auth.js.
 - Calls `identity-link.GetOrCreate` from server-side code only.
-- Stores the internal user ID in an encrypted JWT session cookie.
+- Calls `user.UpsertUser` / `user.GetUser` from server-side code when the
+  profile flow is enabled.
+- Stores the internal user ID in an encrypted JWT session cookie. Profile
+  fields stay in the `user` service, not in the JWT.
 - Never exposes email, provider subject, or OAuth tokens to the browser session.
 - Does not currently use a database or Auth.js adapter.
 - Is linked to the shared Infisical `jiffycrm` / `dev` environment through `.infisical.yaml`.
@@ -56,6 +61,23 @@ hierarchy, effective permissions, and invitations.
 - Is linked to the shared Infisical `jiffycrm` / `dev` environment through
   `.infisical.yaml`.
 
+### user
+
+Go gRPC service that owns user profiles.
+
+- Uses a dedicated `user` database and runtime role.
+- Stores only `internal_id` from identity-link plus `name`, optional
+  `avatar_url`, `deleted_at`, and timestamps; no email, provider subject, or
+  other PII.
+- `UpsertUser` and `DeleteUser` are self-service and require
+  `internal_id == x-user-id`.
+- `GetUser` is available to any authenticated caller and is backed by a short
+  TTL cache.
+- `DeleteUser` is a soft delete; a later upsert restores the profile.
+- Verifies that the user exists in `identity-link` before upserting.
+- Is linked to the shared Infisical `jiffycrm` / `dev` environment through
+  `.infisical.yaml` when it needs the shared dev stack.
+
 ### entity
 
 Go gRPC service that owns the DDL (entity and field definitions) for JiffyCRM.
@@ -76,6 +98,18 @@ Go gRPC service that owns the DDL (entity and field definitions) for JiffyCRM.
 - Is linked to the shared Infisical `jiffycrm` / `dev` environment through
   `.infisical.yaml`.
 
+### mcp-proto
+
+Shared Go module containing the canonical `mcp.v1` protobuf contract for MCP
+tool discovery.
+
+- Defines `MCPService.Describe`, `ToolDefinition`, and the JSON Schema format
+  used to advertise tools to AI agents.
+- Is a library, not a running service; it owns no data and exposes no port.
+- Services that implement MCP import it through the published Go module and
+  vendored/generated protobuf stubs.
+- `entity` will implement it when MCP Describe support is added.
+
 ## Local infrastructure
 
 These are development components in `docker-compose.yml`, not independently versioned services.
@@ -87,6 +121,8 @@ These are development components in `docker-compose.yml`, not independently vers
 | identity-link-migrate | Built from identity-link | One-shot identity-link migration job | - |
 | membership-postgres | `postgres:16-alpine` | Dedicated membership database (`membership`) | Internal only |
 | membership-migrate | Built from membership | One-shot membership migration job | - |
+| user-postgres | `postgres:16-alpine` | Dedicated user profile database (`user`) | Internal only |
+| user-migrate | Built from user | One-shot user migration job | - |
 | entity-postgres | `postgres:16-alpine` | Dedicated entity database (`entity`) | Internal only |
 | entity-migrate | Built from entity | One-shot entity migration job | - |
 | adminer | `adminer:latest` | Optional database UI, enabled with `make db` | http://localhost:8080 |
@@ -97,10 +133,13 @@ All containers share the `jiffycrm-network` Compose network.
 
 - The browser talks only to the UI.
 - The UI server calls `identity-link` over gRPC at `identity-link:50051` inside Compose, or `localhost:50051` locally.
+- The UI server calls `user` over gRPC at `user:50053` inside Compose, or `localhost:50053` locally, and forwards the session user as `x-user-id`.
 - The UI server will call `membership` over gRPC at `membership:50052` inside Compose, or `localhost:50052` locally, and forwards the session user as `x-user-id`.
 - The UI server will call `entity` over gRPC at `entity:50054` inside Compose, or `localhost:50054` locally, for entity and field definitions, forwarding the session user as `x-user-id`.
 - Other backend services call `membership` for `CheckPermission` / `CheckPermissions` and `identity-link` for identity resolution.
-- The browser never calls `identity-link`, `membership`, or `entity` directly.
+- Services that expose MCP tools import the shared `mcp-proto` contract instead of redefining tool discovery messages.
+- The planned `record` service will consume entity definitions from `entity` and use `membership` for permission checks.
+- The browser never calls `identity-link`, `membership`, `user`, `entity`, or `record` directly.
 - Services never read or write another service's database.
 
 ## Identity flow
@@ -111,6 +150,8 @@ Browser -> UI OAuth callback (Google / Microsoft Entra ID)
         -> identity-link
         -> identity_link PostgreSQL
         -> internal user_id returned
+        -> UI server-side gRPC UpsertUser (profile name/avatar)
+        -> user service / user PostgreSQL
         -> UI session cookie contains only user_id
 ```
 
@@ -127,6 +168,7 @@ Browser -> UI OAuth callback (Google / Microsoft Entra ID)
 
 | Service | Description |
 | --- | --- |
+| record | Record data (DML) for entity instances such as accounts, contacts, deals, and custom entities. The [JiffyCRM/record](https://github.com/JiffyCRM/record) repository exists but is empty and has no Compose service yet. |
 | auth-service | Future extraction of authentication only if JiffyCRM needs per-customer SSO/SAML/SCIM, token issuance to other services, or centralized session revocation. Current Google/Microsoft OAuth remains in the UI. |
 | contact-service | Contact and account management. |
 | deal-service | Deals, pipelines, and opportunities. |

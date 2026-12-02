@@ -71,7 +71,7 @@ make up
 
 `make up` runs `docker compose` through `infisical secrets-manager run --env=dev`, so provider credentials and application secrets are injected at runtime.
 
-The UI will be available at http://localhost:3000 (sign-in at `/login`), identity-link gRPC at `localhost:50051`, membership gRPC at `localhost:50052`, and entity gRPC at `localhost:50054`. The identity-link, membership, and entity migration jobs run automatically before the services start. Each service has a dedicated database container with no host port, reachable only on the Compose network.
+The UI will be available at http://localhost:3000 (sign-in at `/login`), identity-link gRPC at `localhost:50051`, membership gRPC at `localhost:50052`, user gRPC at `localhost:50053`, and entity gRPC at `localhost:50054`. The identity-link, membership, user, and entity migration jobs run automatically before the services start. Each service has a dedicated database container with no host port, reachable only on the Compose network.
 
 OAuth redirect URIs:
 
@@ -99,6 +99,14 @@ See the [identity-link README](https://github.com/JiffyCRM/identity-link#readme)
 ## Run membership locally
 
 See the [membership README](https://github.com/JiffyCRM/membership#readme). It runs with its own Postgres container, embedded migrations, and gRPC server on port `50052`. Invitation flows require a reachable identity-link.
+
+## Run user locally
+
+See the [user README](https://github.com/JiffyCRM/user#readme). It runs with its own Postgres container, embedded migrations, and gRPC server on port `50053`. `UpsertUser` requires a reachable identity-link and an existing `internal_id`.
+
+## Run entity locally
+
+See the [entity README](https://github.com/JiffyCRM/entity#readme). It runs with its own Postgres container, embedded migrations, and gRPC server on port `50054`. Permission checks require a reachable membership service.
 
 ## Architecture
 
@@ -149,6 +157,16 @@ Membership database:
 | Password | `membership` |
 | Database | `membership` |
 
+User database:
+
+| Field | Value |
+| --- | --- |
+| System | PostgreSQL |
+| Server | `user-postgres` |
+| Username | `user` |
+| Password | `user` |
+| Database | `user` |
+
 Entity database:
 
 | Field | Value |
@@ -179,4 +197,4 @@ make db-stop
 
 ## Services
 
-See [ALL_MICRO_SERVICES.md](./ALL_MICRO_SERVICES.md) for the full list. Current services: `ui` (Next.js), `identity-link` (Go + gRPC), `membership` (Go + gRPC), and `entity` (Go + gRPC).
+See [ALL_MICRO_SERVICES.md](./ALL_MICRO_SERVICES.md) for the full list. Current services: `ui` (Next.js), `identity-link` (Go + gRPC), `membership` (Go + gRPC), `user` (Go + gRPC), and `entity` (Go + gRPC). Shared protocol definitions live in `mcp-proto`; the `record` service is planned and its repository is not scaffolded yet.
