@@ -1,9 +1,26 @@
-.PHONY: clone pull up down logs ps db db-stop status help secrets-check
+.PHONY: clone pull up down logs ps db db-stop status secrets-check help
 
 # Default target folder (relative)
 TARGET ?=
 
 DC := infisical secrets-manager run --env=dev -- docker compose
+
+# ---------- Windows portability ----------
+# GNU Make on Windows falls back to cmd.exe when sh.exe is not on PATH, which
+# breaks POSIX-style recipes. Prefer Git Bash and run every recipe through it.
+ifeq ($(OS),Windows_NT)
+  GIT_BASH := $(firstword $(wildcard C:/PROGRA~1/Git/bin/bash.exe C:/PROGRA~1/Git/usr/bin/bash.exe C:/PROGRA~2/Git/bin/bash.exe))
+  ifeq ($(GIT_BASH),)
+    GIT_BASH := bash
+  endif
+  SHELL := $(GIT_BASH)
+else
+  GIT_BASH := bash
+endif
+
+INFISICAL_CHECK = command -v infisical >/dev/null 2>&1 || { echo "infisical CLI is required; see README"; exit 1; }
+SECRETS_CHECK   = infisical secrets-manager run --env=dev -- bash -c 'test -n "$$AUTH_SECRET" && test -n "$$IDENTITY_LINK_HMAC_SECRET" && test -n "$$MEMBERSHIP_INVITATION_HMAC_SECRET" && echo "Infisical secrets OK"'
+PRINT_ADMINER   = @echo "Adminer: http://localhost:8080"
 
 help:
 	@echo "JiffyCRM Overview"
@@ -27,20 +44,20 @@ help:
 	@echo "  make pull TARGET=./JiffyCRM"
 
 clone:
-	@./scripts/clone-all.sh "$(TARGET)"
+	$(GIT_BASH) scripts/clone-all.sh "$(TARGET)"
 
 pull:
-	@./scripts/pull-all.sh "$(TARGET)"
+	$(GIT_BASH) scripts/pull-all.sh "$(TARGET)"
 
 status:
-	@./scripts/status.sh "$(TARGET)"
+	$(GIT_BASH) scripts/status.sh "$(TARGET)"
 
 up:
-	@command -v infisical >/dev/null 2>&1 || { echo "infisical CLI is required; see README"; exit 1; }
+	$(INFISICAL_CHECK)
 	$(DC) up --build
 
 secrets-check:
-	infisical secrets-manager run --env=dev -- bash -c 'test -n "$$AUTH_SECRET" && test -n "$$IDENTITY_LINK_HMAC_SECRET" && test -n "$$MEMBERSHIP_INVITATION_HMAC_SECRET" && echo "Infisical secrets OK"'
+	$(SECRETS_CHECK)
 
 down:
 	$(DC) --profile tools down
@@ -53,7 +70,7 @@ ps:
 
 db:
 	$(DC) --profile tools up -d adminer
-	@echo "Adminer: http://localhost:8080"
+	$(PRINT_ADMINER)
 
 db-stop:
 	$(DC) --profile tools stop adminer
