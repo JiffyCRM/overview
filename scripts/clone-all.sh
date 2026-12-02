@@ -28,7 +28,10 @@ REPOS=(
     "ui|https://github.com/JiffyCRM/ui.git"
     "identity-link|https://github.com/JiffyCRM/identity-link.git"
     "membership|https://github.com/JiffyCRM/membership.git"
+    "user|https://github.com/JiffyCRM/user.git"
     "entity|https://github.com/JiffyCRM/entity.git"
+    "record|https://github.com/JiffyCRM/record.git"
+    "mcp-proto|https://github.com/JiffyCRM/mcp-proto.git"
 )
 
 # ---------- target folder ----------
@@ -63,18 +66,23 @@ for entry in "${REPOS[@]}"; do
     printf '%b===> %s%b\n' "$BOLD" "$name" "$NC"
 
     if [ -d "$name/.git" ]; then
-        printf '  %bPulling latest changes...%b\n' "$BLUE" "$NC"
-        if git -C "$name" pull --ff-only; then
-            pulled=$((pulled + 1))
-            printf '  %bUpdated.%b\n' "$GREEN" "$NC"
+        if ! git -C "$name" rev-parse --verify HEAD >/dev/null 2>&1; then
+            skipped=$((skipped + 1))
+            printf '  %bEmpty repository - skipping pull.%b\n' "$YELLOW" "$NC"
         else
-            printf '  %bFast-forward failed, attempting regular pull...%b\n' "$YELLOW" "$NC"
-            if git -C "$name" pull; then
+            printf '  %bPulling latest changes...%b\n' "$BLUE" "$NC"
+            if git -C "$name" pull --ff-only; then
                 pulled=$((pulled + 1))
                 printf '  %bUpdated.%b\n' "$GREEN" "$NC"
             else
-                failed=$((failed + 1))
-                printf '  %bPull failed.%b\n' "$RED" "$NC"
+                printf '  %bFast-forward failed, attempting regular pull...%b\n' "$YELLOW" "$NC"
+                if git -C "$name" pull; then
+                    pulled=$((pulled + 1))
+                    printf '  %bUpdated.%b\n' "$GREEN" "$NC"
+                else
+                    failed=$((failed + 1))
+                    printf '  %bPull failed.%b\n' "$RED" "$NC"
+                fi
             fi
         fi
     elif [ -d "$name" ]; then

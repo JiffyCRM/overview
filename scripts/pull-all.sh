@@ -46,18 +46,23 @@ for dir in */; do
     dir="${dir%/}"
     if [ -d "$dir/.git" ]; then
         printf '%b===> %s%b\n' "$BOLD" "$dir" "$NC"
-        printf '  %bPulling...%b\n' "$BLUE" "$NC"
-        if git -C "$dir" pull --ff-only; then
-            pulled=$((pulled + 1))
-            printf '  %bUpdated.%b\n' "$GREEN" "$NC"
+        if ! git -C "$dir" rev-parse --verify HEAD >/dev/null 2>&1; then
+            skipped=$((skipped + 1))
+            printf '  %bEmpty repository - skipping pull.%b\n' "$YELLOW" "$NC"
         else
-            printf '  %bFast-forward failed, attempting regular pull...%b\n' "$YELLOW" "$NC"
-            if git -C "$dir" pull; then
+            printf '  %bPulling...%b\n' "$BLUE" "$NC"
+            if git -C "$dir" pull --ff-only; then
                 pulled=$((pulled + 1))
                 printf '  %bUpdated.%b\n' "$GREEN" "$NC"
             else
-                failed=$((failed + 1))
-                printf '  %bPull failed.%b\n' "$RED" "$NC"
+                printf '  %bFast-forward failed, attempting regular pull...%b\n' "$YELLOW" "$NC"
+                if git -C "$dir" pull; then
+                    pulled=$((pulled + 1))
+                    printf '  %bUpdated.%b\n' "$GREEN" "$NC"
+                else
+                    failed=$((failed + 1))
+                    printf '  %bPull failed.%b\n' "$RED" "$NC"
+                fi
             fi
         fi
         echo
