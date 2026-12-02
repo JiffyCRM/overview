@@ -14,6 +14,63 @@ services:
       - jiffy
     restart: unless-stopped
 
+  user-postgres:
+    image: postgres:16-alpine
+    container_name: jiffycrm-user-postgres
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: user
+      POSTGRES_DB: user
+    volumes:
+      - user_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d user"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - jiffy
+    restart: unless-stopped
+
+  user-migrate:
+    build:
+      context: ../user
+      dockerfile: Dockerfile
+    image: jiffycrm/user:latest
+    container_name: jiffycrm-user-migrate
+    entrypoint: ["/usr/local/bin/user-migrate", "up"]
+    environment:
+      - DATABASE_URL=postgres://user:user@user-postgres:5432/user?sslmode=disable
+    depends_on:
+      user-postgres:
+        condition: service_healthy
+    networks:
+      - jiffy
+    restart: "no"
+
+  user:
+    build:
+      context: ../user
+      dockerfile: Dockerfile
+    image: jiffycrm/user:latest
+    container_name: jiffycrm-user
+    ports:
+      - "127.0.0.1:50053:50053"
+    environment:
+      - DATABASE_URL=postgres://user:user@user-postgres:5432/user?sslmode=disable
+      - IDENTITY_LINK_ADDR=identity-link:50051
+      - LOG_LEVEL=info
+    depends_on:
+      user-postgres:
+        condition: service_healthy
+      user-migrate:
+        condition: service_completed_successfully
+      identity-link:
+        condition: service_started
+    networks:
+      - jiffy
+    restart: unless-stopped
+
   ui:
     build:
       context: ../ui
@@ -26,6 +83,7 @@ services:
       - NODE_ENV=production
       - DATABASE_URL=postgres://jiffy:jiffy@postgres:5432/jiffycrm
       - IDENTITY_LINK_ADDR=identity-link:50051
+      - USER_SERVICE_ADDR=user:50053
       - AUTH_URL=http://localhost:3000
       - AUTH_TRUST_HOST=true
       - "AUTH_SECRET=${AUTH_SECRET:?Set AUTH_SECRET to at least 32 random bytes}"
@@ -39,6 +97,8 @@ services:
       postgres:
         condition: service_started
       identity-link:
+        condition: service_started
+      user:
         condition: service_started
     networks:
       - jiffy
@@ -259,3 +319,4 @@ volumes:
   identity_postgres_data:
   membership_postgres_data:
   entity_postgres_data:
+  user_postgres_data:
