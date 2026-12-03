@@ -41,7 +41,7 @@ services:
     build:
       context: ../user
       dockerfile: Dockerfile
-    image: jiffycrm/user:latest
+    image: jiffycrm/user:v0.1.0
     container_name: jiffycrm-user-migrate
     entrypoint: ["/usr/local/bin/user-migrate", "up"]
     environment:
@@ -57,7 +57,7 @@ services:
     build:
       context: ../user
       dockerfile: Dockerfile
-    image: jiffycrm/user:latest
+    image: jiffycrm/user:v0.1.0
     container_name: jiffycrm-user
     ports:
       - "127.0.0.1:50053:50053"
@@ -308,7 +308,7 @@ services:
     build:
       context: ../record
       dockerfile: Dockerfile
-    image: jiffycrm/record:latest
+    image: jiffycrm/record:v0.1.0
     container_name: jiffycrm-record-migrate
     entrypoint: ["/usr/local/bin/record-migrate", "up"]
     environment:
@@ -324,7 +324,7 @@ services:
     build:
       context: ../record
       dockerfile: Dockerfile
-    image: jiffycrm/record:latest
+    image: jiffycrm/record:v0.1.0
     container_name: jiffycrm-record
     ports:
       - "127.0.0.1:50055:50055"
