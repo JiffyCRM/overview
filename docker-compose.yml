@@ -275,6 +275,67 @@ services:
       - jiffy
     restart: unless-stopped
 
+  record-postgres:
+    image: postgres:16-alpine
+    container_name: jiffycrm-record-postgres
+    environment:
+      POSTGRES_USER: record
+      POSTGRES_PASSWORD: record
+      POSTGRES_DB: record
+    volumes:
+      - record_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U record -d record"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - jiffy
+    restart: unless-stopped
+
+  record-migrate:
+    build:
+      context: ../record
+      dockerfile: Dockerfile
+    image: jiffycrm/record:latest
+    container_name: jiffycrm-record-migrate
+    entrypoint: ["/usr/local/bin/record-migrate", "up"]
+    environment:
+      - DATABASE_URL=postgres://record:record@record-postgres:5432/record?sslmode=disable
+    depends_on:
+      record-postgres:
+        condition: service_healthy
+    networks:
+      - jiffy
+    restart: "no"
+
+  record-server:
+    build:
+      context: ../record
+      dockerfile: Dockerfile
+    image: jiffycrm/record:latest
+    container_name: jiffycrm-record
+    ports:
+      - "127.0.0.1:50055:50055"
+    environment:
+      - DATABASE_URL=postgres://record:record@record-postgres:5432/record?sslmode=disable
+      - MEMBERSHIP_ADDR=membership:50052
+      - ENTITY_ADDR=entity:50054
+      - GRPC_PORT=50055
+      - LOG_LEVEL=info
+    depends_on:
+      record-postgres:
+        condition: service_healthy
+      record-migrate:
+        condition: service_completed_successfully
+      membership:
+        condition: service_started
+      entity:
+        condition: service_started
+    networks:
+      - jiffy
+    restart: unless-stopped
+
   adminer:
     image: adminer:latest
     container_name: jiffycrm-adminer
@@ -320,3 +381,4 @@ volumes:
   membership_postgres_data:
   entity_postgres_data:
   user_postgres_data:
+  record_postgres_data:

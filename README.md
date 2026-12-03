@@ -197,4 +197,4 @@ make db-stop
 
 ## Services
 
-See [ALL_MICRO_SERVICES.md](./ALL_MICRO_SERVICES.md) for the full list. Current services: `ui` (Next.js), `identity-link` (Go + gRPC), `membership` (Go + gRPC), `user` (Go + gRPC), and `entity` (Go + gRPC). Shared protocol definitions live in `mcp-proto`; the `record` service is planned and its repository is not scaffolded yet.
+See [ALL_MICRO_SERVICES.md](./ALL_MICRO_SERVICES.md) for the full list. Current services: `ui` (Next.js), `identity-link` (Go + gRPC), `membership` (Go + gRPC), `user` (Go + gRPC), `entity` (Go + gRPC), and `record` (Go + gRPC). Shared protocol definitions live in `mcp-proto`.

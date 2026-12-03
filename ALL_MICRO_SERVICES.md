@@ -12,6 +12,7 @@ This document is the service catalog for JiffyCRM. Each service lives in its own
 | membership | [JiffyCRM/membership](https://github.com/JiffyCRM/membership) | Go + gRPC + pgx | `localhost:50052` | Dedicated `membership` PostgreSQL database |
 | user | [JiffyCRM/user](https://github.com/JiffyCRM/user) | Go + gRPC + pgx | `localhost:50053` | Dedicated `user` PostgreSQL database |
 | entity | [JiffyCRM/entity](https://github.com/JiffyCRM/entity) | Go + gRPC + pgx | `localhost:50054` | Dedicated `entity` PostgreSQL database |
+| record | [JiffyCRM/record](https://github.com/JiffyCRM/record) | Go + gRPC + pgx | `localhost:50055` | Dedicated `record` PostgreSQL database |
 | mcp-proto | [JiffyCRM/mcp-proto](https://github.com/JiffyCRM/mcp-proto) | Shared Go protobuf library | - | None |
 
 ### overview
@@ -125,6 +126,8 @@ These are development components in `docker-compose.yml`, not independently vers
 | user-migrate | Built from user | One-shot user migration job | - |
 | entity-postgres | `postgres:16-alpine` | Dedicated entity database (`entity`) | Internal only |
 | entity-migrate | Built from entity | One-shot entity migration job | - |
+| record-postgres | `postgres:16-alpine` | Dedicated record database (`record`) | Internal only |
+| record-migrate | Built from record | One-shot record migration job | - |
 | adminer | `adminer:latest` | Optional database UI, enabled with `make db` | http://localhost:8080 |
 
 All containers share the `jiffycrm-network` Compose network.
@@ -136,9 +139,10 @@ All containers share the `jiffycrm-network` Compose network.
 - The UI server calls `user` over gRPC at `user:50053` inside Compose, or `localhost:50053` locally, and forwards the session user as `x-user-id`.
 - The UI server will call `membership` over gRPC at `membership:50052` inside Compose, or `localhost:50052` locally, and forwards the session user as `x-user-id`.
 - The UI server will call `entity` over gRPC at `entity:50054` inside Compose, or `localhost:50054` locally, for entity and field definitions, forwarding the session user as `x-user-id`.
+- The UI server will call `record` over gRPC at `record:50055` inside Compose, or `localhost:50055` locally, for record data (DML), forwarding the session user as `x-user-id`.
 - Other backend services call `membership` for `CheckPermission` / `CheckPermissions` and `identity-link` for identity resolution.
 - Services that expose MCP tools import the shared `mcp-proto` contract instead of redefining tool discovery messages.
-- The planned `record` service will consume entity definitions from `entity` and use `membership` for permission checks.
+- The `record` service consumes entity definitions from `entity` and uses `membership` for `record.*` permission checks.
 - The browser never calls `identity-link`, `membership`, `user`, `entity`, or `record` directly.
 - Services never read or write another service's database.
 
@@ -168,7 +172,6 @@ Browser -> UI OAuth callback (Google / Microsoft Entra ID)
 
 | Service | Description |
 | --- | --- |
-| record | Record data (DML) for entity instances such as accounts, contacts, deals, and custom entities. The [JiffyCRM/record](https://github.com/JiffyCRM/record) repository exists but is empty and has no Compose service yet. |
 | auth-service | Future extraction of authentication only if JiffyCRM needs per-customer SSO/SAML/SCIM, token issuance to other services, or centralized session revocation. Current Google/Microsoft OAuth remains in the UI. |
 | contact-service | Contact and account management. |
 | deal-service | Deals, pipelines, and opportunities. |
