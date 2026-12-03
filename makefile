@@ -1,4 +1,4 @@
-.PHONY: clone pull up down logs ps db db-stop status secrets-check help
+.PHONY: clone pull up up-backend down logs ps db db-stop status secrets-check help
 
 # Default target folder (relative)
 TARGET ?=
@@ -30,6 +30,7 @@ help:
 	@echo "  make pull  [TARGET=path]   Pull latest changes in TARGET (default: parent dir if in overview, else ./JiffyCRM)"
 	@echo "  make status [TARGET=path]  Git status of all services"
 	@echo "  make up                    Start all services with Infisical dev secrets + docker compose"
+	@echo "  make up-backend            Start backend services only (no UI)"
 	@echo "  make secrets-check         Verify the required Infisical secrets are available"
 	@echo "  make down                  Stop all services"
 	@echo "  make logs                  Follow service logs"
@@ -55,6 +56,10 @@ status:
 up:
 	$(INFISICAL_CHECK)
 	$(DC) up --build
+
+up-backend:
+	$(INFISICAL_CHECK)
+	$(DC) up --build postgres user-postgres user-migrate user identity-postgres identity-link-migrate identity-link membership-postgres membership-migrate membership entity-postgres entity-migrate entity record-postgres record-migrate record-server
 
 secrets-check:
 	$(SECRETS_CHECK)
