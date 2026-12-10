@@ -89,8 +89,10 @@ The UI needs identity-link, Infisical dev secrets, and at least one OAuth provid
 ```bash
 cd ui
 npm install
-infisical secrets-manager run --env=dev -- npm run dev
+make dev   # Infisical dev secrets + npm run dev
 ```
+
+A plain `npm run dev` receives no `AUTH_*` variables from Infisical, so Google/Microsoft sign-in fails with "not configured" errors. Restarting is required after changing secrets — injection happens at process launch.
 
 ## Run identity-link locally
 

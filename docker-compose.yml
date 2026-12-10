@@ -88,7 +88,9 @@ services:
       - NODE_ENV=production
       - DATABASE_URL=postgres://jiffy:jiffy@postgres:5432/jiffycrm
       - IDENTITY_LINK_ADDR=identity-link:50051
+      - MEMBERSHIP_ADDR=membership:50052
       - USER_SERVICE_ADDR=user:50053
+      - ENTITY_ADDR=entity:50054
       - AUTH_URL=http://localhost:3000
       - AUTH_TRUST_HOST=true
       - "AUTH_SECRET=${AUTH_SECRET:?Set AUTH_SECRET to at least 32 random bytes}"
