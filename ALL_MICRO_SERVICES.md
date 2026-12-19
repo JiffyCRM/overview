@@ -13,6 +13,7 @@ This document is the service catalog for JiffyCRM. Each service lives in its own
 | user | [JiffyCRM/user](https://github.com/JiffyCRM/user) | Go + gRPC + pgx | `localhost:50053` | Dedicated `user` PostgreSQL database |
 | entity | [JiffyCRM/entity](https://github.com/JiffyCRM/entity) | Go + gRPC + pgx | `localhost:50054` | Dedicated `entity` PostgreSQL database |
 | record | [JiffyCRM/record](https://github.com/JiffyCRM/record) | Go + gRPC + pgx | `localhost:50055` | Dedicated `record` PostgreSQL database |
+| log | [JiffyCRM/log](https://github.com/JiffyCRM/log) | Go + gRPC + pgx | `localhost:50056` | Dedicated `log` PostgreSQL database |
 | mcp-proto | [JiffyCRM/mcp-proto](https://github.com/JiffyCRM/mcp-proto) | Shared Go protobuf library | - | None |
 
 ### overview
@@ -99,6 +100,22 @@ Go gRPC service that owns the DDL (entity and field definitions) for JiffyCRM.
 - Is linked to the shared Infisical `jiffycrm` / `dev` environment through
   `.infisical.yaml`.
 
+### log
+
+Go gRPC service that owns the append-only, per-organization audit log.
+
+- Uses a dedicated `log` database and runtime role.
+- Entries store actor, event type, organization, affected subject IDs, and an
+  `is_agentic` flag; no display strings, record data, emails, or secrets.
+- Callers (entity, record, membership) append best-effort and asynchronously
+  after a successful mutation; log failures never fail the user action.
+- `ListLogs` requires `log.read` from membership; the Owner `*` expands to it.
+- No update or caller-facing delete exists; the 6-month retention purge and
+  internal `PurgeOrganizationLogs` are the only deletion paths.
+- `entity` and `record` vendor its proto; `ui` loads it via proto-loader.
+- Is linked to the shared Infisical `jiffycrm` / `dev` environment through
+  `.infisical.yaml`.
+
 ### mcp-proto
 
 Shared Go module containing the canonical `mcp.v1` protobuf contract for MCP
@@ -128,6 +145,8 @@ These are development components in `docker-compose.yml`, not independently vers
 | entity-migrate | Built from entity | One-shot entity migration job | - |
 | record-postgres | `postgres:16-alpine` | Dedicated record database (`record`) | Internal only |
 | record-migrate | Built from record | One-shot record migration job | - |
+| log-postgres | `postgres:16-alpine` | Dedicated log database (`log`) | Internal only |
+| log-migrate | Built from log | One-shot log migration job | - |
 | adminer | `adminer:latest` | Optional database UI, enabled with `make db` | http://localhost:8080 |
 
 All containers share the `jiffycrm-network` Compose network.
@@ -143,7 +162,9 @@ All containers share the `jiffycrm-network` Compose network.
 - Other backend services call `membership` for `CheckPermission` / `CheckPermissions` and `identity-link` for identity resolution.
 - Services that expose MCP tools import the shared `mcp-proto` contract instead of redefining tool discovery messages.
 - The `record` service consumes entity definitions from `entity` and uses `membership` for `record.*` permission checks.
-- The browser never calls `identity-link`, `membership`, `user`, `entity`, or `record` directly.
+- `entity`, `record`, and `membership` append audit entries to `log` at `log:50056` inside Compose (best-effort, after successful mutations); `ui` calls `log` over gRPC for the audit log page.
+- `log` uses `membership` only for `ListLogs` `log.read` authorization.
+- The browser never calls `identity-link`, `membership`, `user`, `entity`, `record`, or `log` directly.
 - Services never read or write another service's database.
 
 ## Identity flow

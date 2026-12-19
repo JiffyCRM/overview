@@ -12,7 +12,8 @@ jiffy/
 ├── membership/      # Go + gRPC organizations, roles, permissions
 ├── user/            # Go + gRPC user profiles
 ├── entity/          # Go + gRPC entity and field definitions (DDL)
-├── record/          # (planned) Go + gRPC record data (DML)
+├── record/          # Go + gRPC record data (DML)
+├── log/             # Go + gRPC append-only audit log
 ├── mcp-proto/       # shared MCP protobuf definitions (Go module)
 ├── auth-service/    # (planned) authentication & authorization
 ├── contact-service/ # (planned) contacts & accounts
@@ -27,8 +28,9 @@ jiffy/
 - The `ui` server will call `entity` over gRPC at `entity:50054` for entity and field definitions, forwarding the session user as `x-user-id`.
 - Other backend services call `membership` for `CheckPermission` / `CheckPermissions` and `identity-link` for identity resolution.
 - Services that expose MCP tools import the shared `mcp-proto` contract instead of redefining tool discovery messages.
-- The planned `record` service will consume entity definitions from `entity` and use `membership` for permission checks.
-- The browser never calls `identity-link`, `membership`, `user`, `entity`, or `record` directly.
+- `record` consumes entity definitions from `entity` and uses `membership` for permission checks.
+- `entity`, `record`, and `membership` append audit entries to `log` over gRPC after successful mutations (best-effort, async); `ui` calls `log` for the audit log page.
+- The browser never calls `identity-link`, `membership`, `user`, `entity`, `record`, or `log` directly.
 - Planned services will follow the same rule: service-to-service communication over APIs, never direct database access.
 
 ## Data
@@ -40,12 +42,13 @@ Each service owns its data:
 - `membership` has a dedicated `membership` database in its own `membership-postgres` container. It stores organizations, memberships, roles, permissions, and invitation token/email hashes only.
 - `user` has a dedicated `user` database in its own `user-postgres` container. It stores opaque `internal_id` values plus profile `name`, `avatar_url`, soft-delete metadata, and timestamps only.
 - `entity` has a dedicated `entity` database in its own `entity-postgres` container. It stores entity and field definitions (DDL) only.
-- `record` is planned and has no database or Compose service yet.
+- `record` has a dedicated `record` database in its own `record-postgres` container. It stores generic CRM records (DML) under RLS.
+- `log` has a dedicated `log` database in its own `log-postgres` container. It stores append-only audit entries as IDs plus event types only.
 - No service reads or writes another service's tables.
 
 ## Running
 
 - Local: `make clone` then `make up` (or `docker compose up --build`).
 - Set `IDENTITY_LINK_HMAC_SECRET` and `MEMBERSHIP_INVITATION_HMAC_SECRET` in the Infisical `jiffycrm` / `dev` environment before starting the stack. Both values must be at least 32 random bytes and must remain stable.
-- On first start, the `identity-link-migrate`, `membership-migrate`, `user-migrate`, and `entity-migrate` one-shot services apply their schemas before the gRPC servers start.
+- On first start, the `identity-link-migrate`, `membership-migrate`, `user-migrate`, `entity-migrate`, `record-migrate`, and `log-migrate` one-shot services apply their schemas before the gRPC servers start.
 - Dev: run individual services with their own tooling (see each repo's README).

@@ -29,8 +29,8 @@ help:
 	@echo "  make clone [TARGET=path]   Clone/update all repos into TARGET (default: parent dir if in overview, else ./JiffyCRM)"
 	@echo "  make pull  [TARGET=path]   Pull latest changes in TARGET (default: parent dir if in overview, else ./JiffyCRM)"
 	@echo "  make status [TARGET=path]  Git status of all services"
-	@echo "  make up                    Start all services with Infisical dev secrets + docker compose"
-	@echo "  make up-backend            Start backend services only (no UI)"
+	@echo "  make up                    Start ALL services including the UI (Infisical dev secrets)"
+	@echo "  make up-backend            Start all services EXCEPT the UI (default; no UI profile)"
 	@echo "  make secrets-check         Verify the required Infisical secrets are available"
 	@echo "  make down                  Stop all services"
 	@echo "  make logs                  Follow service logs"
@@ -55,11 +55,11 @@ status:
 
 up:
 	$(INFISICAL_CHECK)
-	$(DC) up --build
+	$(DC) --profile ui up --build
 
 up-backend:
 	$(INFISICAL_CHECK)
-	$(DC) up --build postgres user-postgres user-migrate user identity-postgres identity-link-migrate identity-link membership-postgres membership-migrate membership entity-postgres entity-migrate entity record-postgres record-migrate record-server
+	$(DC) up --build
 
 secrets-check:
 	$(SECRETS_CHECK)
