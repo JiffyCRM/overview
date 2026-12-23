@@ -96,6 +96,8 @@ services:
       - USER_SERVICE_ADDR=user:50053
       - ENTITY_ADDR=entity:50054
       - LOG_ADDR=log:50056
+      - RECORD_ADDR=record-server:50055
+      - AGENT_ADDR=agent:50057
       - AUTH_URL=http://localhost:3000
       - AUTH_TRUST_HOST=true
       - "AUTH_SECRET=${AUTH_SECRET:?Set AUTH_SECRET to at least 32 random bytes}"
@@ -111,6 +113,8 @@ services:
       identity-link:
         condition: service_started
       user:
+        condition: service_started
+      agent:
         condition: service_started
     networks:
       - jiffy
@@ -422,33 +426,70 @@ services:
       - tools
     ports:
       - "127.0.0.1:8080:8080"
+
+  agent-postgres:
+    image: postgres:16-alpine
+    container_name: jiffycrm-agent-postgres
     environment:
-      - ADMINER_DEFAULT_SERVER=identity-postgres
-    depends_on:
-      - identity-postgres
+      POSTGRES_USER: agent
+      POSTGRES_PASSWORD: agent
+      POSTGRES_DB: agent
+    volumes:
+      - agent_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agent -d agent"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
     networks:
       - jiffy
     restart: unless-stopped
 
-# Future services (uncomment / add as they are created):
-#  auth-service:
-#    build: ../auth-service
-#    ports:
-#      - "4001:4001"
-#    networks:
-#      - jiffy
-#  contact-service:
-#    build: ../contact-service
-#    ports:
-#      - "4002:4002"
-#    networks:
-#      - jiffy
-#  deal-service:
-#    build: ../deal-service
-#    ports:
-#      - "4003:4003"
-#    networks:
-#      - jiffy
+  agent-migrate:
+    build:
+      context: ../agent
+      dockerfile: Dockerfile
+    image: jiffycrm/agent:latest
+    container_name: jiffycrm-agent-migrate
+    entrypoint: ["/usr/local/bin/agent-migrate", "up"]
+    environment:
+      - DATABASE_URL=postgres://agent:agent@agent-postgres:5432/agent?sslmode=disable
+    depends_on:
+      agent-postgres:
+        condition: service_healthy
+    networks:
+      - jiffy
+    restart: "no"
+
+  agent:
+    build:
+      context: ../agent
+      dockerfile: Dockerfile
+    image: jiffycrm/agent:latest
+    container_name: jiffycrm-agent
+    ports:
+      - "127.0.0.1:50057:50057"
+    environment:
+      - DATABASE_URL=postgres://agent:agent@agent-postgres:5432/agent?sslmode=disable
+      - ENTITY_SERVICE_ADDR=entity:50054
+      - RECORD_SERVICE_ADDR=record-server:50055
+      - MEMBERSHIP_SERVICE_ADDR=membership:50052
+      - GRPC_PORT=50057
+      - LOG_LEVEL=info
+    depends_on:
+      agent-postgres:
+        condition: service_healthy
+      agent-migrate:
+        condition: service_completed_successfully
+      entity:
+        condition: service_started
+      record-server:
+        condition: service_started
+      membership:
+        condition: service_started
+    networks:
+      - jiffy
+    restart: unless-stopped
 
 networks:
   jiffy:
@@ -462,3 +503,4 @@ volumes:
   user_postgres_data:
   record_postgres_data:
   log_postgres_data:
+  agent_postgres_data:
