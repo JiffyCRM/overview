@@ -31,7 +31,11 @@ REPOS=(
     "user|https://github.com/JiffyCRM/user.git"
     "entity|https://github.com/JiffyCRM/entity.git"
     "record|https://github.com/JiffyCRM/record.git"
+    "agent|https://github.com/JiffyCRM/agent.git"
     "log|https://github.com/JiffyCRM/log.git"
+    "email|https://github.com/JiffyCRM/email.git"
+    "invitation|https://github.com/JiffyCRM/invitation.git"
+    "wiki|https://github.com/JiffyCRM/wiki.git"
     "mcp-proto|https://github.com/JiffyCRM/mcp-proto.git"
 )
 

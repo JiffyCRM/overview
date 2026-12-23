@@ -13,7 +13,11 @@ This document is the service catalog for JiffyCRM. Each service lives in its own
 | user | [JiffyCRM/user](https://github.com/JiffyCRM/user) | Go + gRPC + pgx | `localhost:50053` | Dedicated `user` PostgreSQL database |
 | entity | [JiffyCRM/entity](https://github.com/JiffyCRM/entity) | Go + gRPC + pgx | `localhost:50054` | Dedicated `entity` PostgreSQL database |
 | record | [JiffyCRM/record](https://github.com/JiffyCRM/record) | Go + gRPC + pgx | `localhost:50055` | Dedicated `record` PostgreSQL database |
+| agent | [JiffyCRM/agent](https://github.com/JiffyCRM/agent) | Go + gRPC + pgx | `localhost:50057` | Dedicated `agent` PostgreSQL database |
 | log | [JiffyCRM/log](https://github.com/JiffyCRM/log) | Go + gRPC + pgx | `localhost:50056` | Dedicated `log` PostgreSQL database |
+| email | [JiffyCRM/email](https://github.com/JiffyCRM/email) | Go + gRPC + pgx | planned (`localhost:50058`) | Dedicated `email` PostgreSQL database |
+| invitation | [JiffyCRM/invitation](https://github.com/JiffyCRM/invitation) | Go + gRPC + pgx | planned (`localhost:50059`) | Dedicated `invitation` PostgreSQL database |
+| wiki | [JiffyCRM/wiki](https://github.com/JiffyCRM/wiki) | Go + gRPC + pgx | planned (`localhost:50060`) | Dedicated `wiki` PostgreSQL database |
 | mcp-proto | [JiffyCRM/mcp-proto](https://github.com/JiffyCRM/mcp-proto) | Shared Go protobuf library | - | None |
 
 ### overview
@@ -100,6 +104,19 @@ Go gRPC service that owns the DDL (entity and field definitions) for JiffyCRM.
 - Is linked to the shared Infisical `jiffycrm` / `dev` environment through
   `.infisical.yaml`.
 
+### agent
+
+Go gRPC service that provides a read-only AI agent gateway for JiffyCRM.
+
+- Uses a dedicated `agent` database and runtime role (minimal schema for future agent config).
+- Proxies read operations to entity, record, and membership services.
+- Enforces permission checks via membership before every proxied call.
+- Filters sensitive data using field-level `is_sensitive` flags from entity service.
+- Implements `mcp.v1.MCPService.Describe` for BYOK LLM tool discovery.
+- Returns only tools the caller has permission for.
+- Does not store or return plaintext email, name, or avatar.
+- BYOK LLM keys stored in membership's `llm_provider_keys` table.
+
 ### log
 
 Go gRPC service that owns the append-only, per-organization audit log.
@@ -126,7 +143,7 @@ tool discovery.
 - Is a library, not a running service; it owns no data and exposes no port.
 - Services that implement MCP import it through the published Go module and
   vendored/generated protobuf stubs.
-- `entity` will implement it when MCP Describe support is added.
+- `entity` and `agent` will implement it when MCP Describe support is added.
 
 ## Local infrastructure
 
@@ -145,6 +162,8 @@ These are development components in `docker-compose.yml`, not independently vers
 | entity-migrate | Built from entity | One-shot entity migration job | - |
 | record-postgres | `postgres:16-alpine` | Dedicated record database (`record`) | Internal only |
 | record-migrate | Built from record | One-shot record migration job | - |
+| agent-postgres | `postgres:16-alpine` | Dedicated agent database (`agent`) | Internal only |
+| agent-migrate | Built from agent | One-shot agent migration job | - |
 | log-postgres | `postgres:16-alpine` | Dedicated log database (`log`) | Internal only |
 | log-migrate | Built from log | One-shot log migration job | - |
 | adminer | `adminer:latest` | Optional database UI, enabled with `make db` | http://localhost:8080 |
@@ -159,12 +178,16 @@ All containers share the `jiffycrm-network` Compose network.
 - The UI server will call `membership` over gRPC at `membership:50052` inside Compose, or `localhost:50052` locally, and forwards the session user as `x-user-id`.
 - The UI server will call `entity` over gRPC at `entity:50054` inside Compose, or `localhost:50054` locally, for entity and field definitions, forwarding the session user as `x-user-id`.
 - The UI server will call `record` over gRPC at `record:50055` inside Compose, or `localhost:50055` locally, for record data (DML), forwarding the session user as `x-user-id`.
+- The UI server calls `agent` over gRPC at `agent:50057` inside Compose, or `localhost:50057` locally, for AI agent read operations, forwarding the session user as `x-user-id` and the tenant as `organization_id` in each scoped request.
+- The UI server calls `log` over gRPC at `log:50056` inside Compose, or `localhost:50056` locally, for the audit log page, forwarding the session user as `x-user-id`.
+- Planned services: `email` (`50058`), `invitation` (`50059`), and `wiki` (`50060`).
 - Other backend services call `membership` for `CheckPermission` / `CheckPermissions` and `identity-link` for identity resolution.
 - Services that expose MCP tools import the shared `mcp-proto` contract instead of redefining tool discovery messages.
 - The `record` service consumes entity definitions from `entity` and uses `membership` for `record.*` permission checks.
+- The `agent` service proxies reads to `entity`, `record`, and `membership`, and calls `membership` for permission checks.
 - `entity`, `record`, and `membership` append audit entries to `log` at `log:50056` inside Compose (best-effort, after successful mutations); `ui` calls `log` over gRPC for the audit log page.
 - `log` uses `membership` only for `ListLogs` `log.read` authorization.
-- The browser never calls `identity-link`, `membership`, `user`, `entity`, `record`, or `log` directly.
+- The browser never calls `identity-link`, `membership`, `user`, `entity`, `record`, `agent`, `email`, `log`, `invitation`, or `wiki` directly.
 - Services never read or write another service's database.
 
 ## Identity flow

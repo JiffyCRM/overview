@@ -71,7 +71,7 @@ make up
 
 `make up` runs `docker compose` through `infisical secrets-manager run --env=dev`, so provider credentials and application secrets are injected at runtime.
 
-The UI will be available at http://localhost:3000 (sign-in at `/login`), identity-link gRPC at `localhost:50051`, membership gRPC at `localhost:50052`, user gRPC at `localhost:50053`, and entity gRPC at `localhost:50054`. The identity-link, membership, user, and entity migration jobs run automatically before the services start. Each service has a dedicated database container with no host port, reachable only on the Compose network.
+The UI will be available at http://localhost:3000 (sign-in at `/login`), identity-link gRPC at `localhost:50051`, membership gRPC at `localhost:50052`, user gRPC at `localhost:50053`, entity gRPC at `localhost:50054`, record gRPC at `localhost:50055`, agent gRPC at `localhost:50057`, email gRPC at `localhost:50056`, log gRPC at `localhost:50058`, invitation gRPC at `localhost:50059`, and wiki gRPC at `localhost:50060`. The identity-link, membership, user, entity, record, agent, email, log, invitation, and wiki migration jobs run automatically before the services start. Each service has a dedicated database container with no host port, reachable only on the Compose network.
 
 OAuth redirect URIs:
 
@@ -109,6 +109,30 @@ See the [user README](https://github.com/JiffyCRM/user#readme). It runs with its
 ## Run entity locally
 
 See the [entity README](https://github.com/JiffyCRM/entity#readme). It runs with its own Postgres container, embedded migrations, and gRPC server on port `50054`. Permission checks require a reachable membership service.
+
+## Run record locally
+
+See the [record README](https://github.com/JiffyCRM/record#readme). It runs with its own Postgres container, migrations, and gRPC server on port `50055`. It requires reachable entity and membership services.
+
+## Run agent locally
+
+See the [agent README](https://github.com/JiffyCRM/agent#readme). It exposes read-only agent RPCs and MCP tool discovery on port `50057`. It requires reachable entity, record, and membership services.
+
+## Run email locally
+
+See the [email README](https://github.com/JiffyCRM/email#readme). It runs with its own Postgres container, migrations, and gRPC server on port `50057`. It requires reachable identity-link and membership services.
+
+## Run log locally
+
+See the [log README](https://github.com/JiffyCRM/log#readme). It runs with its own Postgres container, migrations, and gRPC server on port `50058`. It provides audit logging for all services.
+
+## Run invitation locally
+
+See the [invitation README](https://github.com/JiffyCRM/invitation#readme). It runs with its own Postgres container, migrations, and gRPC server on port `50059`. It manages organization invitations and requires reachable membership and identity-link services.
+
+## Run wiki locally
+
+See the [wiki README](https://github.com/JiffyCRM/wiki#readme). It runs with its own Postgres container, migrations, and gRPC server on port `50060`. It provides knowledge base and documentation storage.
 
 ## Architecture
 
@@ -199,4 +223,4 @@ make db-stop
 
 ## Services
 
-See [ALL_MICRO_SERVICES.md](./ALL_MICRO_SERVICES.md) for the full list. Current services: `ui` (Next.js), `identity-link` (Go + gRPC), `membership` (Go + gRPC), `user` (Go + gRPC), `entity` (Go + gRPC), and `record` (Go + gRPC). Shared protocol definitions live in `mcp-proto`.
+See [ALL_MICRO_SERVICES.md](./ALL_MICRO_SERVICES.md) for the full list. Current services: `ui` (Next.js), `identity-link` (Go + gRPC), `membership` (Go + gRPC), `user` (Go + gRPC), `entity` (Go + gRPC), `record` (Go + gRPC), and `agent` (Go + gRPC). Shared protocol definitions live in `mcp-proto`.
