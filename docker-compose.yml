@@ -98,6 +98,10 @@ services:
       - LOG_ADDR=log:50056
       - RECORD_ADDR=record-server:50055
       - AGENT_ADDR=agent:50057
+      # Strangler switch: Orchestra is the single backend entry point; all UI
+      # calls route through it. Set ORCHESTRA_ADDR= to disable (returns 500
+      # since direct domain clients were removed).
+      - ORCHESTRA_ADDR=${ORCHESTRA_ADDR:-orchestra:50061}
       - AUTH_URL=http://localhost:3000
       - AUTH_TRUST_HOST=true
       - "AUTH_SECRET=${AUTH_SECRET:?Set AUTH_SECRET to at least 32 random bytes}"
@@ -115,6 +119,8 @@ services:
       user:
         condition: service_started
       agent:
+        condition: service_started
+      orchestra:
         condition: service_started
     networks:
       - jiffy
@@ -486,6 +492,38 @@ services:
       record-server:
         condition: service_started
       membership:
+        condition: service_started
+    networks:
+      - jiffy
+    restart: unless-stopped
+
+  orchestra:
+    build:
+      context: ../orchestra
+      dockerfile: Dockerfile
+    image: jiffycrm/orchestra:latest
+    container_name: jiffycrm-orchestra
+    ports:
+      - "127.0.0.1:50061:50061"
+    environment:
+      - USER_ADDR=user:50053
+      - MEMBERSHIP_ADDR=membership:50052
+      - ENTITY_ADDR=entity:50054
+      - IDENTITY_LINK_ADDR=identity-link:50051
+      - RECORD_ADDR=record-server:50055
+      - GRPC_PORT=50061
+      # System-log verbosity: info default; trace per movement via ORCHESTRA_LOG_LEVEL=trace
+      - LOG_LEVEL=${ORCHESTRA_LOG_LEVEL:-trace}
+    depends_on:
+      user:
+        condition: service_started
+      membership:
+        condition: service_started
+      entity:
+        condition: service_started
+      record-server:
+        condition: service_started
+      identity-link:
         condition: service_started
     networks:
       - jiffy

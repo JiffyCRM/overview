@@ -71,7 +71,7 @@ make up
 
 `make up` runs `docker compose` through `infisical secrets-manager run --env=dev`, so provider credentials and application secrets are injected at runtime.
 
-The UI will be available at http://localhost:3000 (sign-in at `/login`), identity-link gRPC at `localhost:50051`, membership gRPC at `localhost:50052`, user gRPC at `localhost:50053`, entity gRPC at `localhost:50054`, record gRPC at `localhost:50055`, agent gRPC at `localhost:50057`, email gRPC at `localhost:50056`, log gRPC at `localhost:50058`, invitation gRPC at `localhost:50059`, and wiki gRPC at `localhost:50060`. The identity-link, membership, user, entity, record, agent, email, log, invitation, and wiki migration jobs run automatically before the services start. Each service has a dedicated database container with no host port, reachable only on the Compose network.
+The UI will be available at http://localhost:3000 (sign-in at `/login`), identity-link gRPC at `localhost:50051`, membership gRPC at `localhost:50052`, user gRPC at `localhost:50053`, entity gRPC at `localhost:50054`, record gRPC at `localhost:50055`, agent gRPC at `localhost:50057`, email gRPC at `localhost:50056`, log gRPC at `localhost:50058`, invitation gRPC at `localhost:50059`, and wiki gRPC at `localhost:50060`, and orchestra gRPC at `localhost:50061` (read-only pass-throughs; the UI uses it only when `ORCHESTRA_ADDR` is set, otherwise it calls domain services directly). The identity-link, membership, user, entity, record, agent, email, log, invitation, and wiki migration jobs run automatically before the services start. Each service has a dedicated database container with no host port, reachable only on the Compose network.
 
 OAuth redirect URIs:
 
